@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expression Sandbox</title>
+    <style>
+        :root {
+            --bg-color: #f8fafc;
+            --sidebar-bg: #1e293b;
+            --pos-color: #10b981; /* Emerald Green */
+            --neg-color: #ef4444; /* Red */
+            --highlight: #facc15; /* Yellow */
+            --bubble-border: #cbd5e1;
+            --bubble-bg: white;
+            --gold: #f59e0b;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            height: 100vh;
+            display: grid;
+            grid-template-columns: 260px 1fr;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* --- SIDEBAR --- */
+        .sidebar {
+            background-color: var(--sidebar-bg);
+            color: #f1f5f9;
+            padding: 20px;
+            display: flex; flex-direction: column; gap: 20px;
+            box-shadow: 4px 0 10px rgba(0,0,0,0.1);
+            z-index: 100;
+        }
+        
+        .btn {
+            background: #334155; color: white; border: none; padding: 12px;
+            border-radius: 8px; cursor: pointer; font-weight: bold;
+            transition: 0.2s; text-align: center;
+        }
+        .btn:hover { background: #475569; }
+        .btn.primary { background: #0f172a; border: 1px solid #475569; color: #38bdf8; }
+        
+        .label { font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 1px; }
+        
+        .lvl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .lvl-btn { padding: 10px; font-size: 0.9rem; border-radius: 6px; border: none; background: #334155; color: white; cursor: pointer;}
+        .lvl-btn.active { background: #38bdf8; color: #0f172a; font-weight: bold;}
+
+        .custom-inp { 
+            width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #475569;
+            background: #0f172a; color: white; font-family: monospace; box-sizing: border-box;
+        }
+
+        /* SCORE CARD */
+        .score-card {
+            background: #0f172a;
+            border: 1px solid #334155;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .score-title { font-size: 0.8rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px; }
+        .score-val { font-size: 1.5rem; font-weight: bold; color: var(--pos-color); }
+        .score-total { color: #64748b; font-size: 1rem; }
+
+        /* --- MAIN AREA --- */
+        .main-content {
+            display: flex; flex-direction: column; align-items: center;
+            padding: 30px; position: relative; height: 100vh; box-sizing: border-box;
+        }
+
+        .header-area { width: 100%; max-width: 900px; text-align: center; margin-bottom: 20px; }
+        .main-title { font-size: 1.8rem; font-weight: 800; color: #334155; margin: 0 0 15px 0; }
+
+        /* EXPRESSION DISPLAY */
+        .expression-bar {
+            background: white; padding: 20px; border-radius: 16px;
+            font-size: 2.2rem; font-family: 'Courier New', monospace; font-weight: bold;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+            border: 2px solid #e2e8f0; color: #1e293b;
+            min-height: 50px; display: flex; align-items: center; justify-content: center;
+            transition: transform 0.2s;
+        }
+
+        /* --- STATUS & SUCCESS MSG --- */
+        .status-msg {
+            color: #64748b; margin-bottom: 20px; font-size: 1rem; min-height: 60px;
+            display: flex; align-items: center; justify-content: center;
+            transition: color 0.3s;
+        }
+
+        .status-msg.error {
+            color: var(--neg-color);
+            font-weight: bold;
+            animation: shakeSmall 0.3s ease-in-out;
+        }
+
+        .status-msg.success-box {
+            background-color: #d1fae5; 
+            color: #065f46;
+            border: 2px solid #10b981;
+            padding: 10px 30px;
+            border-radius: 50px;
+            gap: 20px;
+            box-shadow: 0 4px 10px rgba(16, 185, 129, 0.2);
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .next-btn {
+            background: #10b981; color: white; border: none;
+            padding: 10px 20px; border-radius: 24px;
+            font-weight: bold; cursor: pointer; font-size: 1rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            transition: transform 0.2s, background 0.2s;
+        }
+        .next-btn:hover { transform: scale(1.05); background: #059669; }
+
+        @keyframes popIn {
+            from { transform: scale(0.5); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        @keyframes shakeSmall {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-4px); }
+            75% { transform: translateX(4px); }
+        }
+
+        /* SANDBOX AREA */
+        .sandbox {
+            width: 100%; flex-grow: 1; max-width: 1200px;
+            background: #f1f5f9; 
+            border-radius: 16px;
+            position: relative;
+            display: flex; flex-wrap: wrap; 
+            justify-content: center; align-content: flex-start;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        /* --- BUBBLES --- */
+        .bubble-wrapper {
+            display: flex; flex-direction: column; align-items: center; gap: 10px;
+            transition: opacity 0.2s; 
+            will-change: transform;
+        }
+        
+        .bubble {
+            background: var(--bubble-bg);
+            border: 3px solid var(--bubble-border);
+            border-radius: 24px;
+            min-width: 140px; min-height: 140px;
+            padding: 15px;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; position: relative;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+            z-index: 10;
+        }
+        .bubble:hover { border-color: #94a3b8; transform: translateY(-2px); z-index: 20; }
+        .bubble.selected {
+            border-color: var(--highlight);
+            box-shadow: 0 0 0 5px rgba(250, 204, 21, 0.4);
+            transform: scale(1.02); z-index: 30;
+        }
+        .bubble.shake { animation: shake 0.4s ease-in-out; }
+
+        .bubble-label {
+            font-size: 1.2rem; font-weight: bold; color: #475569;
+            background: #e2e8f0; padding: 4px 16px; border-radius: 12px;
+        }
+
+        /* --- INVISIBLE SPACERS --- */
+        .spacer {
+            width: 60px;
+            min-height: 160px; 
+            background: transparent;
+            cursor: default;
+        }
+
+        /* --- TILES --- */
+        .tile-grid {
+            display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+            gap: 6px; max-width: 220px;
+            pointer-events: none;
+        }
+
+        .item {
+            display: flex; align-items: center; justify-content: center;
+            font-weight: bold; color: white;
+            box-shadow: 1px 1px 3px rgba(0,0,0,0.2);
+            font-size: 0.9rem; position: relative;
+            transition: transform 0.5s ease-in-out, opacity 0.5s ease-in-out;
+        }
+        
+        .pos { background-color: var(--pos-color); }
+        .neg { background-color: var(--neg-color); }
+
+        .item-1 { width: 32px; height: 32px; border-radius: 4px; }
+        .item-x { width: 34px; height: 40px; clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%); }
+        .item-y { width: 36px; height: 36px; clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%); font-size: 0.8rem; }
+
+        /* Animation States */
+        .flying-bubble {
+            position: fixed; z-index: 1000; pointer-events: none;
+            transition: top 0.6s cubic-bezier(0.2, 1, 0.3, 1), 
+                        left 0.6s cubic-bezier(0.2, 1, 0.3, 1), 
+                        transform 0.6s ease, opacity 0.5s ease;
+            background: white; border: 3px solid #cbd5e1; border-radius: 24px;
+            display: flex; justify-content: center; align-items: center;
+            padding: 15px;
+        }
+
+        .overlapping { z-index: 50; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+
+        /* --- OVERLAYS --- */
+        .cert-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            display: none; justify-content: center; align-items: center;
+            z-index: 2000;
+            backdrop-filter: blur(4px);
+            overflow: auto; 
+        }
+        
+        /* Container to stack Paper and Buttons vertically */
+        .cert-ui-column {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .cert-paper {
+            background: #fff; width: 600px; padding: 40px;
+            border: 1px solid #cbd5e1;
+            border-radius: 2px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            position: relative;
+            background-image: radial-gradient(#f1f5f9 10%, transparent 10%);
+            background-size: 20px 20px;
+            box-sizing: border-box;
+        }
+        
+        /* Modal specific */
+        .input-modal { width: 400px; padding: 30px; display: flex; flex-direction: column; gap: 20px; border-radius: 12px; }
+        .input-modal h2 { margin: 0; color: #1e293b; }
+        .input-modal p { color: #64748b; margin: 0; }
+        .name-input {
+            padding: 12px; font-size: 1.1rem; border: 2px solid #cbd5e1; border-radius: 8px;
+            width: 100%; box-sizing: border-box; outline: none; text-align: center;
+        }
+        .name-input:focus { border-color: #38bdf8; }
+
+        /* Certificate specific */
+        .cert-border {
+            border: 4px double var(--gold);
+            padding: 30px;
+            height: 100%; box-sizing: border-box;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 15px;
+            background: white; /* Ensure text is on white */
+        }
+        .cert-title { font-family: 'Times New Roman', serif; font-size: 3rem; color: var(--gold); margin: 0; text-shadow: 1px 1px 2px rgba(0,0,0,0.2); }
+        .cert-subtitle { font-size: 1.2rem; color: #475569; letter-spacing: 2px; text-transform: uppercase; }
+        
+        .cert-text-container {
+            font-size: 1.1rem; color: #334155; margin: 20px 0; line-height: 1.6;
+            width: 100%;
+        }
+
+        .cert-list {
+            list-style: none;
+            padding: 0;
+            margin: 10px 0;
+            font-size: 1rem;
+            color: #475569;
+            font-style: italic;
+        }
+        .cert-list li {
+            margin: 4px 0;
+        }
+        .cert-list li::before {
+            content: "✦ ";
+            color: var(--gold);
+            margin-right: 6px;
+        }
+        
+        .cert-footer {
+            margin-top: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .cert-stamp { 
+            width: 100px; height: 100px; border-radius: 50%; background: var(--gold); color: white;
+            display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 0.9rem;
+            transform: rotate(-10deg); border: 4px dashed white; box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            text-align: center; line-height: 1.2;
+        }
+
+        .cert-date {
+            font-family: 'Courier New', monospace;
+            color: #64748b;
+            font-size: 0.9rem;
+            margin-top: 10px;
+            border-top: 1px solid #cbd5e1;
+            padding-top: 5px;
+        }
+
+        /* Actions below the certificate */
+        .cert-actions { display: flex; gap: 15px; justify-content: center; width: 100%; }
+        .modal-actions { display: flex; gap: 15px; justify-content: center; width: 100%; margin-top: 10px; }
+
+        .cert-btn {
+            padding: 10px 24px; border-radius: 6px; font-weight: bold; cursor: pointer; border: none; font-size: 1rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .btn-restart { background: #64748b; color: white; }
+        .btn-restart:hover { background: #475569; }
+        .btn-print { background: var(--gold); color: #0f172a; }
+        .btn-print:hover { background: #fbbf24; }
+        .btn-claim { background: #10b981; color: white; }
+        .btn-claim:hover { background: #059669; }
+        .btn-claim:disabled { background: #cbd5e1; color: #94a3b8; cursor: not-allowed; box-shadow: none; }
+
+        /* --- PRINT STYLES --- */
+        @media print {
+            @page {
+                size: auto;
+                margin: 0;
+            }
+            body {
+                /* 2cm Padding on top, left, right. Bottom left to auto (whitespace) */
+                padding: 2cm 2cm 0 2cm !important;
+                margin: 0 !important;
+                background: white !important;
+                /* Center the content horizontally */
+                display: flex !important;
+                justify-content: center !important;
+                align-items: flex-start !important;
+            }
+            
+            /* Hide UI elements */
+            .sidebar, .main-content, .cert-actions, .nameOverlay, .status-msg {
+                display: none !important;
+            }
+
+            /* Show Certificate Overlay Wrapper */
+            #certOverlay {
+                display: block !important;
+                position: static !important;
+                width: 100% !important;
+                height: auto !important;
+                background: transparent !important;
+                backdrop-filter: none !important;
+                overflow: visible !important;
+            }
+
+            .cert-ui-column {
+                display: block !important;
+                width: 100% !important;
+                margin: 0 !important;
+            }
+
+            /* The Certificate Card itself */
+            .cert-paper {
+                /* Fix width to preserve aspect ratio (approx 17cm-ish) */
+                width: 600px !important;
+                max-width: 100% !important; 
+                margin: 0 auto !important; /* Center horizontally */
+                
+                /* Visual clean-up for print */
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+                background: white !important;
+                background-image: none !important;
+                padding: 40px !important;
+                
+                /* Ensure color printing */
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .cert-border {
+                border-color: var(--gold) !important;
+                border-style: double !important;
+                border-width: 4px !important;
+            }
+            
+            .cert-list li::before {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <div style="flex-grow:1">
+        <button class="btn primary" style="width:100%" onclick="game.newProblem()">New Problem</button>
+        
+        <br><br>
+        <div class="score-card">
+            <div class="score-title">Solved Problems</div>
+            <span class="score-val" id="scoreVal">0</span>
+            <span class="score-total">/ 10</span>
+        </div>
+
+        <br>
+        <div class="label">Difficulty</div>
+        <div class="lvl-grid">
+            <button class="btn lvl-btn" id="btn0" onclick="game.setLevel(0)">#</button>
+            <button class="btn lvl-btn active" id="btn1" onclick="game.setLevel(1)">x</button>
+            <button class="btn lvl-btn" id="btn2" onclick="game.setLevel(2)">x, #</button>
+            <button class="btn lvl-btn" id="btn3" onclick="game.setLevel(3)">x, y, #</button>
+        </div>
+
+        <br>
+        <div class="label">Custom Expression</div>
+        <input type="text" id="customInp" class="custom-inp" placeholder="e.g. 2x - 3x + 4">
+        <button class="btn" style="width:100%; margin-top:8px;" onclick="game.loadCustom()">Load</button>
+    </div>
+
+    <div style="font-size:0.85rem; color:#64748b; line-height:1.4;">
+        <strong>Instructions:</strong><br>
+        1. Click a bubble to select it.<br>
+        2. Click another of same shape to <strong>combine</strong>.<br>
+        3. Click empty space between bubbles to <strong>move</strong>.
+    </div>
+</div>
+
+<div class="main-content">
+    <div class="header-area">
+        <h1 class="main-title">Expression Sandbox</h1>
+        <div class="expression-bar" id="expressionDisplay"></div>
+    </div>
+    
+    <div class="status-msg" id="statusMsg">Select terms to combine or reorder.</div>
+    
+    <div class="sandbox" id="sandbox"></div>
+</div>
+
+<div class="cert-overlay" id="nameOverlay">
+    <div class="cert-ui-column">
+        <div class="cert-paper input-modal">
+            <h2>🎉 Congratulations!</h2>
+            <p>You have successfully solved 10 problems.</p>
+            <input type="text" id="studentName" class="name-input" placeholder="Enter Name for Certificate">
+            <div class="modal-actions">
+                <button class="cert-btn btn-restart" onclick="game.resetProgress()">Back to Sandbox</button>
+                <button class="cert-btn btn-claim" id="claimBtn" disabled onclick="game.generateCertificate()">Claim Certificate</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="cert-overlay" id="certOverlay">
+    <div class="cert-ui-column">
+        <div class="cert-paper">
+            <div class="cert-border">
+                <h1 class="cert-title">Certificate</h1>
+                <div class="cert-subtitle">of Achievement</div>
+                
+                <div class="cert-text-container">
+                    This certifies that<br>
+                    <strong style="font-size:1.5rem; color:#1e293b; display:block; margin:8px 0;" id="certStudentName">Student Name</strong>
+                    has successfully simplified <strong>10 algebraic expressions</strong>, including:
+                    <ul class="cert-list" id="certDetails">
+                        </ul>
+                </div>
+
+                <div class="cert-footer">
+                    <div class="cert-stamp">MATHS<br>MASTER</div>
+                    <div class="cert-date" id="certDate"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="cert-actions">
+            <button class="cert-btn btn-restart" onclick="game.resetProgress()">Start New Batch</button>
+            <button class="cert-btn btn-print" onclick="window.print()">Print</button>
+        </div>
+    </div>
+</div>
+
+<script>
+class ExpressionSandbox {
+    constructor() {
+        this.bubbles = [];
+        this.level = 1;
+        this.selectedId = null;
+        this.isAnimating = false;
+        
+        // Score Logic
+        this.score = 0;
+        this.targetScore = 10;
+        this.currentProblemSolved = false;
+        
+        // Track the type of current problem: 0, 1, 2, 3 or 'custom'
+        this.currentProblemType = 1; 
+        // Track history of solved types in this session
+        this.solvedTypes = new Set();
+        
+        this.sandbox = document.getElementById('sandbox');
+        this.expressionDisplay = document.getElementById('expressionDisplay');
+        this.statusMsg = document.getElementById('statusMsg');
+        this.scoreVal = document.getElementById('scoreVal');
+        
+        // Modal elements
+        this.nameOverlay = document.getElementById('nameOverlay');
+        this.certOverlay = document.getElementById('certOverlay');
+        this.studentNameInput = document.getElementById('studentName');
+        this.claimBtn = document.getElementById('claimBtn');
+        
+        // Event listener for input validation
+        this.studentNameInput.addEventListener('input', (e) => {
+            this.claimBtn.disabled = e.target.value.trim() === '';
+        });
+
+        this.newProblem();
+    }
+
+    setLevel(n) {
+        this.level = n;
+        document.querySelectorAll('.lvl-btn').forEach((b, i) => b.classList.toggle('active', i === n));
+        this.newProblem();
+    }
+
+    resetProgress() {
+        this.score = 0;
+        this.solvedTypes.clear();
+        this.updateScoreUI();
+        this.nameOverlay.style.display = 'none';
+        this.certOverlay.style.display = 'none';
+        this.studentNameInput.value = ''; // clear input
+        this.claimBtn.disabled = true; 
+        this.newProblem();
+    }
+
+    updateScoreUI() {
+        this.scoreVal.textContent = this.score;
+        this.scoreVal.style.transform = "scale(1.5)";
+        this.scoreVal.style.color = "var(--highlight)";
+        setTimeout(() => {
+            this.scoreVal.style.transform = "scale(1)";
+            this.scoreVal.style.color = "var(--pos-color)";
+        }, 300);
+    }
+
+    newProblem() {
+        this.bubbles = [];
+        this.selectedId = null;
+        this.currentProblemSolved = false;
+        this.currentProblemType = this.level; // Track standard level
+        this.resetStatus();
+
+        const rInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+        const rSmall = () => { let n=0; while(n===0) n=rInt(-4, 4); return n; };
+
+        // Configuration
+        if (this.level === 0) {
+            for(let i=0; i<rInt(3,5); i++) this.addBubble('1', rSmall());
+        } else if (this.level === 1) {
+            for(let i=0; i<rInt(3,5); i++) this.addBubble('x', rSmall());
+        } else if (this.level === 2) {
+            for(let i=0; i<rInt(2,3); i++) this.addBubble('x', rSmall());
+            for(let i=0; i<rInt(2,3); i++) this.addBubble('1', rSmall());
+        } else {
+            for(let i=0; i<2; i++) this.addBubble('x', rSmall());
+            for(let i=0; i<2; i++) this.addBubble('y', rSmall());
+            for(let i=0; i<2; i++) this.addBubble('1', rSmall());
+        }
+
+        this.bubbles.sort(() => Math.random() - 0.5);
+        this.renderExpression(this.bubbles);
+        this.render();
+    }
+
+    loadCustom() {
+        const raw = document.getElementById('customInp').value;
+        if(!raw) return;
+
+        let str = raw.replace(/\s+/g, '').toLowerCase();
+        if(str[0] !== '+' && str[0] !== '-') str = '+' + str;
+
+        const regex = /([+\-])(\d*)([a-z]?)/g;
+        let match;
+        this.bubbles = [];
+        let hasLargeNum = false;
+
+        while ((match = regex.exec(str)) !== null) {
+            if (match[0] === '') continue;
+            const sign = match[1] === '-' ? -1 : 1;
+            let num = match[2] === '' ? 1 : parseInt(match[2]);
+            const char = match[3];
+            
+            if (num > 15) hasLargeNum = true;
+
+            if (char === 'x') this.addBubble('x', num * sign);
+            else if (char === 'y') this.addBubble('y', num * sign);
+            else if (char === '') this.addBubble('1', num * sign);
+        }
+        
+        this.selectedId = null;
+        this.currentProblemSolved = false;
+        this.currentProblemType = 'custom'; // Track custom level
+        
+        if (hasLargeNum) {
+            this.statusMsg.className = "status-msg error";
+            this.statusMsg.textContent = "Warning: Large numbers may display as text only.";
+            setTimeout(() => {
+                if(!this.statusMsg.classList.contains('success-box')) {
+                    this.resetStatus();
+                }
+            }, 3000);
+        } else {
+            this.resetStatus();
+        }
+
+        this.renderExpression(this.bubbles);
+        this.render();
+    }
+
+    resetStatus() {
+        this.statusMsg.className = "status-msg";
+        this.statusMsg.textContent = "Select terms to combine or reorder.";
+    }
+
+    addBubble(type, value) {
+        this.bubbles.push({
+            id: Date.now() + Math.random(),
+            type: type,
+            value: value,
+            isHidden: false
+        });
+    }
+
+    handleBubbleClick(id) {
+        if (this.isAnimating) return;
+
+        if (this.selectedId === id) {
+            this.selectedId = null;
+            this.render();
+            return;
+        }
+
+        if (this.selectedId === null) {
+            this.selectedId = id;
+            this.render();
+            return;
+        }
+
+        const sourceIndex = this.bubbles.findIndex(b => b.id === this.selectedId);
+        const targetIndex = this.bubbles.findIndex(b => b.id === id);
+        
+        if (sourceIndex === -1 || targetIndex === -1) {
+             this.selectedId = null; this.render(); return; 
+        }
+
+        const source = this.bubbles[sourceIndex];
+        const target = this.bubbles[targetIndex];
+
+        if (source.type === target.type) {
+            this.animateMerge(source, target);
+        } else {
+            const el = document.getElementById(`bubble-${id}`);
+            el.classList.add('shake');
+            setTimeout(() => el.classList.remove('shake'), 400);
+            this.statusMsg.textContent = "Only like terms can be combined!";
+        }
+    }
+
+    handleSpacerClick(index) {
+        if (this.isAnimating || this.selectedId === null) return;
+
+        const currentIndex = this.bubbles.findIndex(b => b.id === this.selectedId);
+        if (currentIndex === -1) return;
+
+        if (index === currentIndex || index === currentIndex + 1) {
+            this.selectedId = null;
+            this.render();
+            return;
+        }
+
+        this.performFlipAnimation(() => {
+            const [bubble] = this.bubbles.splice(currentIndex, 1);
+            let insertionIndex = index;
+            if (currentIndex < index) insertionIndex--;
+            this.bubbles.splice(insertionIndex, 0, bubble);
+            this.selectedId = null;
+            this.renderExpression(this.bubbles);
+            this.render();
+        });
+    }
+
+    performFlipAnimation(updateCallback) {
+        const oldPositions = {};
+        this.bubbles.forEach(b => {
+            const el = document.getElementById(`wrapper-${b.id}`);
+            if(el) oldPositions[b.id] = el.getBoundingClientRect();
+        });
+
+        updateCallback();
+
+        this.bubbles.forEach(b => {
+            const el = document.getElementById(`wrapper-${b.id}`);
+            const oldRect = oldPositions[b.id];
+            
+            if (el && oldRect) {
+                const newRect = el.getBoundingClientRect();
+                const dx = oldRect.left - newRect.left;
+                const dy = oldRect.top - newRect.top;
+
+                if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+                    el.style.transition = 'none';
+                    el.style.transform = `translate(${dx}px, ${dy}px)`;
+
+                    requestAnimationFrame(() => {
+                        requestAnimationFrame(() => {
+                            el.style.transition = 'transform 1.0s cubic-bezier(0.25, 1, 0.5, 1)';
+                            el.style.transform = '';
+                        });
+                    });
+                }
+            }
+        });
+    }
+
+    animateMerge(source, target) {
+        this.isAnimating = true;
+        this.statusMsg.textContent = "Combining...";
+        
+        const sourceWrapper = document.getElementById(`wrapper-${source.id}`);
+        const sourceEl = document.getElementById(`bubble-${source.id}`);
+        const targetEl = document.getElementById(`bubble-${target.id}`);
+        
+        const flyer = sourceEl.cloneNode(true);
+        flyer.classList.remove('selected');
+        flyer.classList.add('flying-bubble');
+        
+        const rSource = sourceEl.getBoundingClientRect();
+        const rTarget = targetEl.getBoundingClientRect();
+
+        flyer.style.top = rSource.top + 'px';
+        flyer.style.left = rSource.left + 'px';
+        flyer.style.width = rSource.width + 'px';
+        flyer.style.height = rSource.height + 'px';
+        flyer.querySelector('.tile-grid').style.maxWidth = '220px'; 
+        
+        document.body.appendChild(flyer);
+        
+        sourceWrapper.style.opacity = '0';
+        sourceWrapper.style.visibility = 'hidden'; 
+        source.isHidden = true;
+
+        void flyer.offsetWidth;
+
+        flyer.style.top = rTarget.top + 'px';
+        flyer.style.left = rTarget.left + 'px';
+        flyer.style.opacity = '0';
+        flyer.style.transform = 'scale(0.8)';
+
+        setTimeout(() => {
+            flyer.remove();
+            
+            const newValue = source.value + target.value;
+            const hasZeroPairs = (source.value > 0 && target.value < 0) || (source.value < 0 && target.value > 0);
+
+            const simulatedList = this.bubbles.filter(b => b.id !== source.id).map(b => {
+                if(b.id === target.id) return { ...b, value: newValue };
+                return b;
+            });
+            this.renderExpression(simulatedList);
+
+            const t = this.bubbles.find(b => b.id === target.id);
+            if(t) {
+                const sPos = source.value > 0 ? source.value : 0;
+                const sNeg = source.value < 0 ? Math.abs(source.value) : 0;
+                const tPos = target.value > 0 ? target.value : 0;
+                const tNeg = target.value < 0 ? Math.abs(target.value) : 0;
+                t.visualOverride = { pos: sPos + tPos, neg: sNeg + tNeg };
+            }
+
+            this.render(); 
+
+            if(hasZeroPairs) {
+                setTimeout(() => {
+                    this.animateCancellation(target.id, newValue, source.id);
+                }, 100);
+            } else {
+                setTimeout(() => {
+                    this.finalizeMerge(target.id, newValue, source.id);
+                }, 300);
+            }
+
+        }, 600);
+    }
+
+    animateCancellation(targetId, finalValue, sourceId) {
+        const bubbleEl = document.getElementById(`bubble-${targetId}`);
+        if(!bubbleEl) return;
+
+        const posTiles = Array.from(bubbleEl.querySelectorAll('.pos'));
+        const negTiles = Array.from(bubbleEl.querySelectorAll('.neg'));
+        const cancelCount = Math.min(posTiles.length, negTiles.length);
+
+        const animationLimit = 20; 
+        const animationsToRun = Math.min(cancelCount, animationLimit);
+
+        for(let i=0; i<animationsToRun; i++) {
+            const p = posTiles[i];
+            const n = negTiles[i];
+            const pRect = p.getBoundingClientRect();
+            const nRect = n.getBoundingClientRect();
+            const dx = pRect.left - nRect.left;
+            const dy = pRect.top - nRect.top;
+
+            n.classList.add('overlapping');
+            n.style.zIndex = '100';
+            n.style.transform = `translate(${dx}px, ${dy}px)`;
+            
+            setTimeout(() => {
+                p.style.opacity = '0';
+                p.style.transform = 'scale(0.5)';
+                n.style.opacity = '0';
+                n.style.transform = `translate(${dx}px, ${dy}px) scale(0.5)`;
+            }, 600);
+        }
+
+        setTimeout(() => {
+            this.finalizeMerge(targetId, finalValue, sourceId);
+        }, 1100); 
+    }
+
+    finalizeMerge(targetId, finalValue, sourceId) {
+        this.performFlipAnimation(() => {
+            this.bubbles = this.bubbles.filter(b => b.id !== sourceId);
+            this.selectedId = null;
+
+            const t = this.bubbles.find(b => b.id === targetId);
+            if (t) {
+                t.value = finalValue;
+                delete t.visualOverride;
+                if (t.value === 0) {
+                    this.bubbles = this.bubbles.filter(b => b.id !== targetId);
+                }
+            }
+            
+            this.render();
+            this.renderExpression(this.bubbles);
+            this.isAnimating = false;
+            this.checkWin();
+        });
+    }
+
+    checkWin() {
+        const counts = { x:0, y:0, '1':0 };
+        this.bubbles.forEach(b => counts[b.type]++);
+        const isSimplified = (counts.x <= 1 && counts.y <= 1 && counts['1'] <= 1);
+        
+        if (this.bubbles.length === 0 || isSimplified) {
+            
+            if (!this.currentProblemSolved) {
+                this.currentProblemSolved = true;
+                // Add current problem type to history
+                this.solvedTypes.add(this.currentProblemType);
+                
+                this.score++;
+                this.updateScoreUI();
+            }
+
+            if (this.score >= this.targetScore) {
+                setTimeout(() => this.showNameInput(), 600);
+            } else {
+                this.showSuccess(this.bubbles.length === 0 ? "Result is 0. Great job!" : "Expression Fully Simplified!");
+            }
+
+        } else {
+            this.resetStatus();
+        }
+    }
+
+    showSuccess(msg) {
+        this.statusMsg.className = "status-msg success-box";
+        this.statusMsg.innerHTML = `
+            <span>${msg}</span>
+            <button class="next-btn" onclick="game.newProblem()">Next Problem</button>
+        `;
+    }
+
+    showNameInput() {
+        this.nameOverlay.style.display = 'flex';
+        this.studentNameInput.focus();
+    }
+
+    generateCertificate() {
+        const name = this.studentNameInput.value.trim();
+        if(!name) return;
+
+        document.getElementById('certStudentName').textContent = name;
+        
+        // Define text mappings
+        const typeLabels = {
+            0: 'expressions made up of constant terms',
+            1: 'expressions with one variable',
+            2: 'expressions with one variable and constant terms',
+            3: 'expressions with two variables',
+            'custom': 'custom expressions'
+        };
+
+        // Generate the list HTML
+        const listContainer = document.getElementById('certDetails');
+        listContainer.innerHTML = '';
+        
+        // Sort keys to maintain a logical order in the list (0,1,2,3,custom)
+        const sortedTypes = Array.from(this.solvedTypes).sort((a,b) => {
+            if(a === 'custom') return 1;
+            if(b === 'custom') return -1;
+            return a - b;
+        });
+
+        sortedTypes.forEach(type => {
+            if(typeLabels[type]) {
+                const li = document.createElement('li');
+                li.textContent = typeLabels[type];
+                listContainer.appendChild(li);
+            }
+        });
+
+        const now = new Date();
+        const dateStr = now.toLocaleDateString() + ' ' + now.toLocaleTimeString();
+        document.getElementById('certDate').textContent = dateStr;
+        
+        this.nameOverlay.style.display = 'none';
+        this.certOverlay.style.display = 'flex';
+    }
+
+    renderExpression(list) {
+        if(!list || list.length === 0) {
+            this.expressionDisplay.textContent = "0";
+            return;
+        }
+
+        let html = "";
+        list.forEach((b, index) => {
+            let val = b.value;
+            let type = b.type;
+            
+            if(val === 0) return;
+
+            let sign = (val >= 0) ? " + " : " - ";
+            if(index === 0 && val >= 0) sign = ""; 
+            if(index === 0 && val < 0) sign = "-"; 
+
+            let absVal = Math.abs(val);
+            let termStr = "";
+            
+            if (type === '1') {
+                termStr = absVal;
+            } else {
+                if(absVal === 1) termStr = type; 
+                else termStr = absVal + type;
+            }
+
+            html += `${sign}${termStr}`;
+        });
+        
+        this.expressionDisplay.textContent = html || "0";
+    }
+
+    render() {
+        this.sandbox.innerHTML = '';
+        
+        const spacer0 = document.createElement('div');
+        spacer0.className = 'spacer';
+        spacer0.onclick = () => this.handleSpacerClick(0);
+        this.sandbox.appendChild(spacer0);
+
+        this.bubbles.forEach((b, i) => {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'bubble-wrapper';
+            wrapper.id = `wrapper-${b.id}`;
+
+            if(b.isHidden) {
+                wrapper.style.visibility = 'hidden';
+                wrapper.style.opacity = '0';
+                wrapper.style.pointerEvents = 'none';
+            }
+
+            const bubble = document.createElement('div');
+            bubble.className = 'bubble';
+            bubble.id = `bubble-${b.id}`;
+            if(b.id === this.selectedId) bubble.classList.add('selected');
+            bubble.onclick = () => this.handleBubbleClick(b.id);
+
+            const grid = document.createElement('div');
+            grid.className = 'tile-grid';
+            
+            let pCount = 0, nCount = 0;
+            if (b.visualOverride) {
+                pCount = b.visualOverride.pos;
+                nCount = b.visualOverride.neg;
+            } else {
+                if (b.value > 0) pCount = b.value;
+                else nCount = Math.abs(b.value);
+            }
+
+            const totalVisuals = pCount + nCount;
+            if (totalVisuals > 32) {
+                const num = document.createElement('div');
+                num.style.fontSize = '3rem';
+                num.style.fontWeight = 'bold';
+                num.style.color = (b.value >= 0 ? 'var(--pos-color)' : 'var(--neg-color)');
+                num.textContent = (b.value > 0 ? "+" : "") + b.value + (b.type === '1' ? '' : b.type);
+                grid.appendChild(num);
+            } else {
+                for(let k=0; k<pCount; k++) grid.appendChild(this.createTile(b.type, 1));
+                for(let k=0; k<nCount; k++) grid.appendChild(this.createTile(b.type, -1));
+            }
+
+            bubble.appendChild(grid);
+            
+            const label = document.createElement('div');
+            label.className = 'bubble-label';
+            let labelText = "";
+            if (b.type === '1') labelText = b.value;
+            else labelText = b.value + b.type;
+            label.textContent = labelText;
+
+            wrapper.appendChild(bubble);
+            wrapper.appendChild(label);
+            this.sandbox.appendChild(wrapper);
+
+            const nextSpacer = document.createElement('div');
+            nextSpacer.className = 'spacer';
+            nextSpacer.onclick = () => this.handleSpacerClick(i + 1);
+            this.sandbox.appendChild(nextSpacer);
+        });
+    }
+
+    createTile(type, sign) {
+        const el = document.createElement('div');
+        el.className = `item ${sign===1?'pos':'neg'}`;
+        if (type === '1') {
+            el.classList.add('item-1');
+            el.textContent = sign === 1 ? '1' : '-1';
+        } else if (type === 'x') {
+            el.classList.add('item-x');
+            el.textContent = sign === 1 ? 'x' : '-x';
+        } else if (type === 'y') {
+            el.classList.add('item-y');
+            el.textContent = sign === 1 ? 'y' : '-y';
+        }
+        return el;
+    }
+}
+
+const game = new ExpressionSandbox();
+</script>
+</body>
+</html>
